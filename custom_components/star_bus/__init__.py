@@ -13,6 +13,8 @@ PLATFORMS: list[Platform] = [Platform.DEVICE_TRACKER, Platform.SENSOR]
 async def async_setup_entry(hass: HomeAssistant, entry: StarBusConfigEntry) -> bool:
     """Set up one followed stop."""
     coordinator = StarBusCoordinator(hass, entry)
+    coordinator.register()
+    entry.async_on_unload(coordinator.unregister)
     # Do not use async_config_entry_first_refresh: when the API is down at
     # start-up, the entities must still be created (as unavailable) and the
     # coordinator must retry by itself, without a setup retry loop in the log.

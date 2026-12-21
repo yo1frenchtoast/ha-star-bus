@@ -41,6 +41,19 @@ async def async_get_config_entry_diagnostics(
             "update_interval_s": c.update_interval.total_seconds() if c.update_interval else None,
             "rate_limit_reset": c.rate_limit_reset.isoformat() if c.rate_limit_reset else None,
             "last_position_error": c.last_position_error,
+            "calls_per_refresh": round(c.calls_per_refresh, 2),
+            "sleeping_until": c.sleeping_until.isoformat() if c.sleeping_until else None,
+            "quiet_hours": (
+                [c.quiet.start.isoformat(), c.quiet.end.isoformat()] if c.quiet else None
+            ),
+        },
+        "quota": {
+            "limit": c.quota.limit,
+            "remaining": c.quota.remaining,
+            "reset": c.quota.reset.isoformat() if c.quota.reset else None,
+            "updated": c.quota.updated.isoformat() if c.quota.updated else None,
+            "stops_sharing": len(c.quota.coordinators),
+            "calls_per_round": round(c.quota.calls_per_round(), 2),
         },
         "data": None
         if data is None

@@ -4,22 +4,30 @@
       "user": {
         "title": "STAR open data API",
         "description": "An API key from data.explore.star.fr is optional. Without one, the anonymous daily quota is shared and can run out.",
-        "data": { "api_key": "API key (optional)" }
+        "data": {
+          "api_key": "API key (optional)"
+        }
       },
       "line": {
         "title": "Line",
         "description": "The list shows lines with departures in the next hour. You can also type a line name.",
-        "data": { "line": "Line" }
+        "data": {
+          "line": "Line"
+        }
       },
       "stop": {
         "title": "Stop on line {line}",
         "description": "The list shows stops with departures in the next hour. You can also type the exact stop name.",
-        "data": { "stop": "Stop" }
+        "data": {
+          "stop": "Stop"
+        }
       },
       "destination": {
         "title": "Direction from {stop} ({line})",
         "description": "You can also type the exact destination name.",
-        "data": { "destination": "Destination" }
+        "data": {
+          "destination": "Destination"
+        }
       }
     },
     "error": {
@@ -38,20 +46,34 @@
         "data": {
           "scan_interval": "Update interval",
           "realtime_only": "Real-time departures only",
+          "quiet_hours": "Pause at night (no bus service)",
+          "quiet_start": "Pause start",
+          "quiet_end": "Pause end",
           "api_key": "API key (optional)"
-        }
+        },
+        "description": "The interval is the shortest one. When the API reports a daily quota, the integration makes it longer so the remaining calls last until the reset. No call is made during the night pause."
       }
     }
   },
   "entity": {
     "sensor": {
-      "next_departure": { "name": "Next departure" },
-      "next_departure_time": { "name": "Departure time" },
-      "bus_number": { "name": "Bus number" },
-      "last_update": { "name": "Last update" }
+      "next_departure": {
+        "name": "Next departure"
+      },
+      "next_departure_time": {
+        "name": "Departure time"
+      },
+      "bus_number": {
+        "name": "Bus number"
+      },
+      "last_update": {
+        "name": "Last update"
+      }
     },
     "device_tracker": {
-      "bus": { "name": "Bus" }
+      "bus": {
+        "name": "Bus"
+      }
     }
   }
 }

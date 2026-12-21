@@ -23,6 +23,7 @@ from homeassistant.helpers.selector import (
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
+    TimeSelector,
 )
 import voluptuous as vol
 
@@ -31,9 +32,14 @@ from .const import (
     CONF_API_KEY,
     CONF_DESTINATION,
     CONF_LINE,
+    CONF_QUIET_END,
+    CONF_QUIET_HOURS,
+    CONF_QUIET_START,
     CONF_REALTIME_ONLY,
     CONF_SCAN_INTERVAL,
     CONF_STOP,
+    DEFAULT_QUIET_END,
+    DEFAULT_QUIET_START,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     MIN_SCAN_INTERVAL,
@@ -145,6 +151,9 @@ class StarBusConfigFlow(ConfigFlow, domain=DOMAIN):
                 options={
                     CONF_SCAN_INTERVAL: DEFAULT_SCAN_INTERVAL,
                     CONF_REALTIME_ONLY: True,
+                    CONF_QUIET_HOURS: True,
+                    CONF_QUIET_START: DEFAULT_QUIET_START,
+                    CONF_QUIET_END: DEFAULT_QUIET_END,
                     **({CONF_API_KEY: api_key} if api_key else {}),
                 },
             )
@@ -199,6 +208,15 @@ class StarBusOptionsFlow(OptionsFlowWithReload):
                 vol.Required(
                     CONF_REALTIME_ONLY, default=opts.get(CONF_REALTIME_ONLY, True)
                 ): BooleanSelector(),
+                vol.Required(
+                    CONF_QUIET_HOURS, default=opts.get(CONF_QUIET_HOURS, True)
+                ): BooleanSelector(),
+                vol.Required(
+                    CONF_QUIET_START, default=opts.get(CONF_QUIET_START, DEFAULT_QUIET_START)
+                ): TimeSelector(),
+                vol.Required(
+                    CONF_QUIET_END, default=opts.get(CONF_QUIET_END, DEFAULT_QUIET_END)
+                ): TimeSelector(),
                 vol.Optional(
                     CONF_API_KEY,
                     description={"suggested_value": opts.get(CONF_API_KEY)},

@@ -18,6 +18,7 @@ from .const import (
     PRECISION_REALTIME,
     REQUEST_TIMEOUT,
 )
+from .quota import QuotaState
 
 BODY_EXCERPT = 2000
 
@@ -90,9 +91,15 @@ def _quote(value: str) -> str:
 class StarApiClient:
     """Client for the two real-time datasets of the STAR."""
 
-    def __init__(self, session: aiohttp.ClientSession, api_key: str | None = None) -> None:
-        """Set up the client."""
+    def __init__(
+        self,
+        session: aiohttp.ClientSession,
+        api_key: str | None = None,
+        quota: QuotaState | None = None,
+    ) -> None:
+        """Set up the client. quota, when given, follows the X-RateLimit headers."""
         self._session = session
+        self._quota = quota
         self._api_key = api_key or None
         self.last_status: int | None = None
         self.last_url: str | None = None
@@ -119,6 +126,8 @@ class StarApiClient:
             ) as resp:
                 self.last_url = str(resp.url)
                 self.last_status = resp.status
+                if self._quota is not None:
+                    self._quota.update_from_headers(resp.headers)
                 text = await resp.text()
                 self.last_body = text[:BODY_EXCERPT]
         except TimeoutError as err:
@@ -145,6 +154,8 @@ class StarApiClient:
                 if isinstance(payload.get("reset_time"), str):
                     reset = dt_util.parse_datetime(payload["reset_time"])
             self.last_error = f"HTTP 429: {message}"
+            if self._quota is not None:
+                self._quota.exhausted(reset)
             raise StarRateLimited(message, reset)
         if resp.status in (401, 403):
             self.last_error = f"HTTP {resp.status}"

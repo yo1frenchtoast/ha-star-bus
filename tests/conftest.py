@@ -8,6 +8,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.star_bus.const import (
     CONF_DESTINATION,
     CONF_LINE,
+    CONF_QUIET_HOURS,
     CONF_REALTIME_ONLY,
     CONF_SCAN_INTERVAL,
     CONF_STOP,
@@ -66,5 +67,6 @@ def config_entry() -> MockConfigEntry:
         title="C1 Domaine → Saint-Grégoire",
         unique_id="c1_domaine_saint-grégoire",
         data={CONF_LINE: "C1", CONF_STOP: "Domaine", CONF_DESTINATION: "Saint-Grégoire"},
-        options={CONF_SCAN_INTERVAL: 60, CONF_REALTIME_ONLY: True},
+        # The night pause is tested on its own, with a frozen clock.
+        options={CONF_SCAN_INTERVAL: 60, CONF_REALTIME_ONLY: True, CONF_QUIET_HOURS: False},
     )

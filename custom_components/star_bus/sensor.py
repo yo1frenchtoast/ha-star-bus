@@ -139,4 +139,8 @@ class StarLastUpdateSensor(StarBusEntity, SensorEntity):
             "consecutive_failures": c.consecutive_failures,
             "next_try_in_s": int(c.update_interval.total_seconds()) if c.update_interval else None,
             "rate_limit_reset": c.rate_limit_reset.isoformat() if c.rate_limit_reset else None,
+            "quota_limit": c.quota.limit,
+            "quota_remaining": c.quota.remaining,
+            "quota_reset": c.quota.reset.isoformat() if c.quota.reset else None,
+            "sleeping_until": c.sleeping_until.isoformat() if c.sleeping_until else None,
         }

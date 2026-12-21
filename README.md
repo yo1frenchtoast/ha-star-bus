@@ -7,6 +7,8 @@ Intégration personnalisée qui donne le prochain passage en temps réel d'une l
 - Configuration dans l'interface : ligne, puis arrêt, puis direction. Une entrée par arrêt suivi.
 - Un appel par cycle pour le prochain passage. Un deuxième appel (position) seulement si un numéro de bus est connu.
 - Robustesse : si l'API ne répond pas, les entités passent à `unavailable` sans disparaître. Le journal reçoit une ligne à la panne et une ligne au retour. L'intervalle double à chaque échec (15 min au plus). Après un HTTP 429 (quota), l'intégration attend l'heure de remise à zéro donnée par l'API.
+- Budget quotidien : l'intégration lit les en-têtes `X-RateLimit-*` de l'API. Quand les appels restants ne suffisent pas jusqu'à la remise à zéro, elle allonge l'intervalle pour les étaler. Le budget est partagé entre tous les arrêts qui utilisent la même clé (ou aucune clé), et 5 % restent en réserve.
+- Pause de nuit (par défaut de 1 h à 5 h, réglable dans les options) : aucun appel, les capteurs valent `unknown`, reprise à la fin de la pause. Le budget ne compte que les heures hors pause.
 - Une liste vide (aucun passage en temps réel) n'est pas une erreur : les capteurs valent `unknown`.
 - Diagnostics : dernière URL, dernier code HTTP, dernière réponse (tronquée), âge de la donnée, intervalle courant. La clé API est masquée.
 

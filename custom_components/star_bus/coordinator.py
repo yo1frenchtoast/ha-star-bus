@@ -17,18 +17,27 @@ from .const import (
     CONF_API_KEY,
     CONF_DESTINATION,
     CONF_LINE,
+    CONF_QUIET_END,
+    CONF_QUIET_HOURS,
+    CONF_QUIET_START,
     CONF_REALTIME_ONLY,
     CONF_SCAN_INTERVAL,
     CONF_STOP,
+    DEFAULT_QUIET_END,
+    DEFAULT_QUIET_START,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     MAX_BACKOFF,
     MAX_RATE_LIMIT_WAIT,
 )
+from .quota import QuietHours, QuotaState
 
 _LOGGER = logging.getLogger(__name__)
 
 type StarBusConfigEntry = ConfigEntry[StarBusCoordinator]
+
+# Weight of the last refresh in the average number of calls per refresh.
+_CALLS_SMOOTHING = 0.2
 
 
 @dataclass(slots=True)
@@ -38,6 +47,19 @@ class StarBusData:
     passage: Passage | None
     position: Position | None
     fetched_at: datetime
+
+
+def get_quota(hass: HomeAssistant, api_key: str | None) -> QuotaState:
+    """Return the quota shared by all entries that use the same API key (or none)."""
+    quotas: dict[str | None, QuotaState] = hass.data.setdefault(DOMAIN, {})
+    return quotas.setdefault(api_key, QuotaState())
+
+
+def _parse_time(value: str):
+    parsed = dt_util.parse_time(value)
+    if parsed is None:
+        raise ValueError(f"Bad time: {value!r}")
+    return parsed
 
 
 class StarBusCoordinator(DataUpdateCoordinator[StarBusData]):
@@ -62,14 +84,41 @@ class StarBusCoordinator(DataUpdateCoordinator[StarBusData]):
         self.stop: str = entry.data[CONF_STOP]
         self.destination: str = entry.data[CONF_DESTINATION]
         self.realtime_only: bool = options.get(CONF_REALTIME_ONLY, True)
-        api_key = options.get(CONF_API_KEY, entry.data.get(CONF_API_KEY))
-        self.client = StarApiClient(async_get_clientsession(hass), api_key)
+        self.quiet: QuietHours | None = None
+        if options.get(CONF_QUIET_HOURS, True):
+            self.quiet = QuietHours(
+                _parse_time(options.get(CONF_QUIET_START, DEFAULT_QUIET_START)),
+                _parse_time(options.get(CONF_QUIET_END, DEFAULT_QUIET_END)),
+            )
+        api_key = options.get(CONF_API_KEY, entry.data.get(CONF_API_KEY)) or None
+        self.quota = get_quota(hass, api_key)
+        self.client = StarApiClient(async_get_clientsession(hass), api_key, self.quota)
+        # Start pessimistic: one passage call and one position call.
+        self.calls_per_refresh = 2.0
         self.consecutive_failures = 0
         self.last_success: datetime | None = None
         self.last_position_error: str | None = None
         self.rate_limit_reset: datetime | None = None
+        self.sleeping_until: datetime | None = None
+
+    def register(self) -> None:
+        """Count this stop in the shared quota budget."""
+        self.quota.coordinators.add(self)
+
+    def unregister(self) -> None:
+        """Stop counting this stop in the shared quota budget."""
+        self.quota.coordinators.discard(self)
 
     async def _async_update_data(self) -> StarBusData:
+        now = dt_util.utcnow()
+        if self.quiet is not None and self.quiet.contains(now):
+            # No service at night: make no call, show no departure, wake up at the end.
+            self.sleeping_until = self.quiet.end_after(now)
+            self.update_interval = max(self.sleeping_until - now, timedelta(seconds=1))
+            self.consecutive_failures = 0
+            return StarBusData(passage=None, position=None, fetched_at=now)
+        self.sleeping_until = None
+
         try:
             passage = await self.client.next_passage(
                 self.line, self.stop, self.destination, self.realtime_only
@@ -78,9 +127,11 @@ class StarBusCoordinator(DataUpdateCoordinator[StarBusData]):
             self._back_off(err)
             raise UpdateFailed(f"STAR API: {err}") from err
 
+        calls = 1
         position = None
         self.last_position_error = None
         if passage is not None and passage.bus_number:
+            calls += 1
             try:
                 position = await self.client.vehicle_position(
                     self.line, self.destination, passage.bus_number
@@ -90,11 +141,22 @@ class StarBusCoordinator(DataUpdateCoordinator[StarBusData]):
                 self.last_position_error = str(err)
                 _LOGGER.debug("Position of bus %s not read: %s", passage.bus_number, err)
 
+        self.calls_per_refresh += _CALLS_SMOOTHING * (calls - self.calls_per_refresh)
         self.consecutive_failures = 0
         self.rate_limit_reset = None
-        self.update_interval = self.base_interval
+        self.update_interval = self._normal_interval(now)
         self.last_success = dt_util.utcnow()
         return StarBusData(passage=passage, position=position, fetched_at=self.last_success)
+
+    def _normal_interval(self, now: datetime) -> timedelta:
+        """The configured interval, made longer when the daily quota needs it."""
+        budget = self.quota.budget_interval(now, self.quiet)
+        if budget is None or budget <= self.base_interval:
+            return self.base_interval
+        _LOGGER.debug(
+            "%s: %s calls left, interval stretched to %s", self.name, self.quota.remaining, budget
+        )
+        return min(budget, MAX_RATE_LIMIT_WAIT)
 
     def _back_off(self, err: StarApiError) -> None:
         """Wait longer after each failure, and until the reset after a 429."""

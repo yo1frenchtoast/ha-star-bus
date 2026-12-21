@@ -19,6 +19,12 @@ CONF_DESTINATION: Final = "destination"
 CONF_API_KEY: Final = "api_key"
 CONF_SCAN_INTERVAL: Final = "scan_interval"
 CONF_REALTIME_ONLY: Final = "realtime_only"
+CONF_QUIET_HOURS: Final = "quiet_hours"
+CONF_QUIET_START: Final = "quiet_start"
+CONF_QUIET_END: Final = "quiet_end"
+
+DEFAULT_QUIET_START: Final = "01:00:00"
+DEFAULT_QUIET_END: Final = "05:00:00"
 
 DEFAULT_SCAN_INTERVAL: Final = 60
 MIN_SCAN_INTERVAL: Final = 30

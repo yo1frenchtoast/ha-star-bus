@@ -49,6 +49,7 @@ async def test_full_flow(hass, aioclient_mock) -> None:
     assert result["title"] == "C1 Domaine → Saint-Grégoire"
     assert result["data"] == {"line": "C1", "stop": "Domaine", "destination": "Saint-Grégoire"}
     assert result["options"]["api_key"] == "k3y"
+    assert result["options"]["quiet_hours"] is True
     await hass.async_block_till_done()
 
     # The same stop and direction cannot be added twice.
@@ -97,10 +98,23 @@ async def test_options_flow(hass, aioclient_mock, config_entry) -> None:
 
     result = await hass.config_entries.options.async_init(config_entry.entry_id)
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"scan_interval": 120, "realtime_only": False}
+        result["flow_id"],
+        {
+            "scan_interval": 120,
+            "realtime_only": False,
+            "quiet_hours": True,
+            "quiet_start": "00:30:00",
+            "quiet_end": "05:15:00",
+        },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
-    assert config_entry.options == {"scan_interval": 120, "realtime_only": False}
+    assert config_entry.options == {
+        "scan_interval": 120,
+        "realtime_only": False,
+        "quiet_hours": True,
+        "quiet_start": "00:30:00",
+        "quiet_end": "05:15:00",
+    }
     assert config_entry.runtime_data.update_interval.total_seconds() == 120
     assert config_entry.runtime_data.realtime_only is False

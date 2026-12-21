@@ -4,22 +4,30 @@
       "user": {
         "title": "API open data de la STAR",
         "description": "Une clé API de data.explore.star.fr est facultative. Sans clé, le quota anonyme quotidien est partagé et peut s'épuiser.",
-        "data": { "api_key": "Clé API (facultative)" }
+        "data": {
+          "api_key": "Clé API (facultative)"
+        }
       },
       "line": {
         "title": "Ligne",
         "description": "La liste montre les lignes qui ont des passages dans l'heure. Vous pouvez aussi saisir le nom d'une ligne.",
-        "data": { "line": "Ligne" }
+        "data": {
+          "line": "Ligne"
+        }
       },
       "stop": {
         "title": "Arrêt sur la ligne {line}",
         "description": "La liste montre les arrêts qui ont des passages dans l'heure. Vous pouvez aussi saisir le nom exact de l'arrêt.",
-        "data": { "stop": "Arrêt" }
+        "data": {
+          "stop": "Arrêt"
+        }
       },
       "destination": {
         "title": "Direction depuis {stop} ({line})",
         "description": "Vous pouvez aussi saisir le nom exact de la destination.",
-        "data": { "destination": "Destination" }
+        "data": {
+          "destination": "Destination"
+        }
       }
     },
     "error": {
@@ -38,20 +46,34 @@
         "data": {
           "scan_interval": "Intervalle de mise à jour",
           "realtime_only": "Passages en temps réel seulement",
+          "quiet_hours": "Pause la nuit (pas de bus)",
+          "quiet_start": "Début de la pause",
+          "quiet_end": "Fin de la pause",
           "api_key": "Clé API (facultative)"
-        }
+        },
+        "description": "L'intervalle est le plus court possible. Quand l'API annonce un quota quotidien, l'intégration l'allonge pour que les appels restants durent jusqu'à la remise à zéro. Aucun appel n'est fait pendant la pause de nuit."
       }
     }
   },
   "entity": {
     "sensor": {
-      "next_departure": { "name": "Prochain passage" },
-      "next_departure_time": { "name": "Heure de passage" },
-      "bus_number": { "name": "Numéro du bus" },
-      "last_update": { "name": "Dernière mise à jour" }
+      "next_departure": {
+        "name": "Prochain passage"
+      },
+      "next_departure_time": {
+        "name": "Heure de passage"
+      },
+      "bus_number": {
+        "name": "Numéro du bus"
+      },
+      "last_update": {
+        "name": "Dernière mise à jour"
+      }
     },
     "device_tracker": {
-      "bus": { "name": "Bus" }
+      "bus": {
+        "name": "Bus"
+      }
     }
   }
 }
