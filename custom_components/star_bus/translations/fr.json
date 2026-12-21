@@ -1,0 +1,57 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "API open data de la STAR",
+        "description": "Une clé API de data.explore.star.fr est facultative. Sans clé, le quota anonyme quotidien est partagé et peut s'épuiser.",
+        "data": { "api_key": "Clé API (facultative)" }
+      },
+      "line": {
+        "title": "Ligne",
+        "description": "La liste montre les lignes qui ont des passages dans l'heure. Vous pouvez aussi saisir le nom d'une ligne.",
+        "data": { "line": "Ligne" }
+      },
+      "stop": {
+        "title": "Arrêt sur la ligne {line}",
+        "description": "La liste montre les arrêts qui ont des passages dans l'heure. Vous pouvez aussi saisir le nom exact de l'arrêt.",
+        "data": { "stop": "Arrêt" }
+      },
+      "destination": {
+        "title": "Direction depuis {stop} ({line})",
+        "description": "Vous pouvez aussi saisir le nom exact de la destination.",
+        "data": { "destination": "Destination" }
+      }
+    },
+    "error": {
+      "cannot_connect": "L'API de la STAR ne répond pas. Saisissez la valeur à la main ou réessayez plus tard.",
+      "rate_limited": "Le quota de l'API de la STAR est épuisé. Saisissez la valeur à la main ou ajoutez une clé API.",
+      "invalid_auth": "L'API de la STAR refuse la clé API."
+    },
+    "abort": {
+      "already_configured": "Cet arrêt et cette direction sont déjà suivis."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options STAR Bus",
+        "data": {
+          "scan_interval": "Intervalle de mise à jour",
+          "realtime_only": "Passages en temps réel seulement",
+          "api_key": "Clé API (facultative)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "next_departure": { "name": "Prochain passage" },
+      "next_departure_time": { "name": "Heure de passage" },
+      "bus_number": { "name": "Numéro du bus" },
+      "last_update": { "name": "Dernière mise à jour" }
+    },
+    "device_tracker": {
+      "bus": { "name": "Bus" }
+    }
+  }
+}

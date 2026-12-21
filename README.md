@@ -1,0 +1,41 @@
+# STAR Bus (Rennes) pour Home Assistant
+
+Intégration personnalisée qui donne le prochain passage en temps réel d'une ligne de bus STAR (Rennes Métropole) à un arrêt, et la position du bus. Les données viennent de l'open data de la STAR (`data.explore.star.fr`, API Opendatasoft Explore v2.1).
+
+## Fonctions
+
+- Configuration dans l'interface : ligne, puis arrêt, puis direction. Une entrée par arrêt suivi.
+- Un appel par cycle pour le prochain passage. Un deuxième appel (position) seulement si un numéro de bus est connu.
+- Robustesse : si l'API ne répond pas, les entités passent à `unavailable` sans disparaître. Le journal reçoit une ligne à la panne et une ligne au retour. L'intervalle double à chaque échec (15 min au plus). Après un HTTP 429 (quota), l'intégration attend l'heure de remise à zéro donnée par l'API.
+- Une liste vide (aucun passage en temps réel) n'est pas une erreur : les capteurs valent `unknown`.
+- Diagnostics : dernière URL, dernier code HTTP, dernière réponse (tronquée), âge de la donnée, intervalle courant. La clé API est masquée.
+
+## Entités (exemple : C1, Domaine, Saint-Grégoire)
+
+| Entité | Contenu |
+| --- | --- |
+| `sensor.star_c1_domaine_saint_gregoire_prochain_passage` | Horodatage du prochain départ (device_class `timestamp`) |
+| `sensor.star_c1_domaine_saint_gregoire_heure_passage` | Heure locale `HH:MM` du prochain départ |
+| `sensor.star_c1_domaine_saint_gregoire_numero_bus` | Numéro du bus |
+| `sensor.star_c1_domaine_saint_gregoire_derniere_mise_a_jour` | Diagnostic : heure de la dernière réponse valide. Toujours disponible. Attributs : dernier code HTTP, dernière erreur, échecs consécutifs, prochain essai. |
+| `device_tracker.star_c1_domaine_saint_gregoire_bus` | Position du bus (GPS) |
+
+## Installation
+
+1. HACS → Intégrations → menu ⋮ → Dépôts personnalisés : `https://github.com/yo1frenchtoast/ha-star-bus`, catégorie Intégration.
+2. Installer « STAR Bus (Rennes) », puis redémarrer Home Assistant.
+3. Paramètres → Appareils et services → Ajouter une intégration → STAR Bus.
+
+Les listes du formulaire montrent seulement les lignes et arrêts qui ont des passages dans l'heure. Vous pouvez aussi saisir la valeur exacte (par exemple la nuit, ou quand l'API ne répond pas).
+
+## Clé API (facultative)
+
+Sans clé, les appels comptent dans le quota anonyme du domaine (150 000 appels par jour). Ce quota peut être épuisé par d'autres utilisateurs. Créez un compte sur https://data.explore.star.fr, générez une clé API dans votre profil, puis ajoutez-la dans les options de l'intégration.
+
+## Développement
+
+```sh
+uv venv -p 3.14 .venv && uv pip install -p .venv -r requirements_test.txt
+.venv/bin/python -m pytest
+uvx ruff check . && uvx ruff format --check .
+```

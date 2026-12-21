@@ -1,0 +1,13 @@
+{
+  "domain": "star_bus",
+  "name": "STAR Bus (Rennes)",
+  "codeowners": ["@yo1frenchtoast"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/yo1frenchtoast/ha-star-bus",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/yo1frenchtoast/ha-star-bus/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

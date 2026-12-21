@@ -1,0 +1,55 @@
+"""Diagnostics for STAR Bus."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from homeassistant.components.diagnostics import async_redact_data
+from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
+
+from .const import CONF_API_KEY
+from .coordinator import StarBusConfigEntry
+
+TO_REDACT = {CONF_API_KEY}
+
+
+async def async_get_config_entry_diagnostics(
+    hass: HomeAssistant, entry: StarBusConfigEntry
+) -> dict[str, Any]:
+    """Return the state of the API link and the last answer."""
+    c = entry.runtime_data
+    data = c.data
+    age = (dt_util.utcnow() - c.last_success).total_seconds() if c.last_success else None
+    return {
+        "entry": {
+            "data": async_redact_data(dict(entry.data), TO_REDACT),
+            "options": async_redact_data(dict(entry.options), TO_REDACT),
+        },
+        "api": {
+            "last_url": c.client.last_url,
+            "last_http_status": c.client.last_status,
+            "last_error": c.client.last_error,
+            "last_body": c.client.last_body,
+            "api_key_set": c.client.has_api_key,
+        },
+        "coordinator": {
+            "last_update_success": c.last_update_success,
+            "last_success": c.last_success.isoformat() if c.last_success else None,
+            "data_age_s": age,
+            "consecutive_failures": c.consecutive_failures,
+            "update_interval_s": c.update_interval.total_seconds() if c.update_interval else None,
+            "rate_limit_reset": c.rate_limit_reset.isoformat() if c.rate_limit_reset else None,
+            "last_position_error": c.last_position_error,
+        },
+        "data": None
+        if data is None
+        else {
+            "departure": data.passage.departure.isoformat() if data.passage else None,
+            "bus_number": data.passage.bus_number if data.passage else None,
+            "precision": data.passage.precision if data.passage else None,
+            "position": [data.position.latitude, data.position.longitude]
+            if data.position
+            else None,
+        },
+    }

@@ -1,0 +1,57 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "STAR open data API",
+        "description": "An API key from data.explore.star.fr is optional. Without one, the anonymous daily quota is shared and can run out.",
+        "data": { "api_key": "API key (optional)" }
+      },
+      "line": {
+        "title": "Line",
+        "description": "The list shows lines with departures in the next hour. You can also type a line name.",
+        "data": { "line": "Line" }
+      },
+      "stop": {
+        "title": "Stop on line {line}",
+        "description": "The list shows stops with departures in the next hour. You can also type the exact stop name.",
+        "data": { "stop": "Stop" }
+      },
+      "destination": {
+        "title": "Direction from {stop} ({line})",
+        "description": "You can also type the exact destination name.",
+        "data": { "destination": "Destination" }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot reach the STAR API. Type the value by hand or try again later.",
+      "rate_limited": "The STAR API quota is used up. Type the value by hand, or add an API key.",
+      "invalid_auth": "The STAR API refused the API key."
+    },
+    "abort": {
+      "already_configured": "This stop and direction are already followed."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "STAR Bus options",
+        "data": {
+          "scan_interval": "Update interval",
+          "realtime_only": "Real-time departures only",
+          "api_key": "API key (optional)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "next_departure": { "name": "Next departure" },
+      "next_departure_time": { "name": "Departure time" },
+      "bus_number": { "name": "Bus number" },
+      "last_update": { "name": "Last update" }
+    },
+    "device_tracker": {
+      "bus": { "name": "Bus" }
+    }
+  }
+}
