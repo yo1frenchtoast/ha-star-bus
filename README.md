@@ -16,12 +16,17 @@ Intégration personnalisée qui donne le prochain passage en temps réel d'une l
 
 | Entité | Contenu |
 | --- | --- |
-| `sensor.star_c1_domaine_saint_gregoire_prochain_passage` | Horodatage du prochain départ (device_class `timestamp`) |
+| `sensor.star_c1_domaine_saint_gregoire_prochain_passage` | Horodatage du prochain départ (device_class `timestamp`). Attributs : `scheduled`, `delay_s`, `upcoming` (heures des 3 prochains départs) |
 | `sensor.star_c1_domaine_saint_gregoire_heure_passage` | Heure locale `HH:MM` du prochain départ |
+| `sensor.star_c1_domaine_saint_gregoire_attente` | Minutes avant le prochain départ (0 quand le bus est à l'arrêt) |
+| `sensor.star_c1_domaine_saint_gregoire_passage_2` / `_passage_3` | Horodatage des deux départs suivants |
+| `sensor.star_c1_domaine_saint_gregoire_retard` | Retard à cet arrêt, en secondes : départ prévu − départ théorique (négatif = en avance) |
+| `binary_sensor.star_c1_domaine_saint_gregoire_perturbation` | Allumé quand une alerte trafic s'applique à la ligne maintenant. Attributs `current` et `announced` : titre, niveau, début, fin, description. Lu toutes les 10 min. |
+| `image.star_c1_domaine_saint_gregoire_pictogramme` | Pictogramme officiel de la ligne. Lu une fois avec la clé (le fichier passe aussi par le quota), puis servi par Home Assistant |
 | `sensor.star_c1_domaine_saint_gregoire_numero_bus` | Diagnostic : identifiant interne du véhicule (sert à trouver sa position ; ce n'est pas le numéro peint sur le bus, il peut être négatif) |
 | `sensor.star_c1_domaine_saint_gregoire_ecart_horaire` | Écart du bus à son horaire, en secondes (champ `ecartsecondes` de l'API, tel que publié) |
 | `sensor.star_c1_domaine_saint_gregoire_derniere_mise_a_jour` | Diagnostic : heure de la dernière réponse valide. Toujours disponible. Attributs : dernier code HTTP, dernière erreur, échecs consécutifs, prochain essai. |
-| `device_tracker.star_c1_domaine_saint_gregoire_bus` | Position du bus (GPS) |
+| `device_tracker.star_c1_domaine_saint_gregoire_bus` | Position du bus (GPS). Attributs : `status` (En ligne, Haut-le-pied, Hors-service…) et `schedule_deviation_s` |
 
 ## Installation
 

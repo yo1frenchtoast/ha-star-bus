@@ -41,6 +41,9 @@ async def async_get_config_entry_diagnostics(
             "update_interval_s": c.update_interval.total_seconds() if c.update_interval else None,
             "rate_limit_reset": c.rate_limit_reset.isoformat() if c.rate_limit_reset else None,
             "last_position_error": c.last_position_error,
+            "last_alerts_error": c.last_alerts_error,
+            "alerts_fetched_at": c.alerts_fetched_at.isoformat() if c.alerts_fetched_at else None,
+            "pictogram_bytes": len(c.pictogram) if c.pictogram else None,
             "calls_per_refresh": round(c.calls_per_refresh, 2),
             "sleeping_until": c.sleeping_until.isoformat() if c.sleeping_until else None,
             "quiet_hours": (
@@ -61,6 +64,15 @@ async def async_get_config_entry_diagnostics(
         "data": None
         if data is None
         else {
+            "departures": [
+                {
+                    "departure": p.departure.isoformat(),
+                    "scheduled": p.scheduled.isoformat() if p.scheduled else None,
+                    "delay_s": p.delay,
+                    "vehicle_id": p.bus_number,
+                }
+                for p in data.passages
+            ],
             "departure": data.passage.departure.isoformat() if data.passage else None,
             "vehicle_id": data.passage.bus_number if data.passage else None,
             "precision": data.passage.precision if data.passage else None,
@@ -68,5 +80,15 @@ async def async_get_config_entry_diagnostics(
             if data.position
             else None,
             "schedule_deviation_s": data.position.schedule_deviation if data.position else None,
+            "bus_status": data.position.status if data.position else None,
+            "alerts": [
+                {
+                    "title": a.title,
+                    "level": a.level,
+                    "start": a.start.isoformat() if a.start else None,
+                    "end": a.end.isoformat() if a.end else None,
+                }
+                for a in data.alerts or []
+            ],
         },
     }

@@ -10,6 +10,18 @@ DOMAIN: Final = "star_bus"
 API_BASE: Final = "https://data.explore.star.fr/api/explore/v2.1/catalog/datasets"
 DATASET_PASSAGES: Final = "tco-bus-circulation-passages-tr"
 DATASET_POSITIONS: Final = "tco-bus-vehicules-position-tr"
+DATASET_ALERTS: Final = "tco-busmetro-trafic-alertes-tr"
+DATASET_PICTOGRAMS: Final = "tco-bus-lignes-pictogrammes-dm"
+
+# Departures read per call: the next one and the two after it.
+PASSAGES_COUNT: Final = 3
+# Traffic alerts change slowly: read them at most this often.
+ALERTS_INTERVAL: Final = timedelta(minutes=10)
+# Alerts older than this are not shown (the binary sensor becomes unavailable).
+ALERTS_MAX_AGE: Final = timedelta(hours=1)
+# Pictogram width in pixels (the dataset has 22, 30, 100, 200, 300 and 1000).
+PICTOGRAM_RESOLUTION: Final = "1:300"
+PICTOGRAM_RETRY: Final = timedelta(hours=1)
 
 PRECISION_REALTIME: Final = "Temps réel"
 

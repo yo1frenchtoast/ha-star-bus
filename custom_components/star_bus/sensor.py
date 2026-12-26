@@ -28,6 +28,24 @@ def _departure(data: StarBusData) -> datetime | None:
     return data.passage.departure if data.passage else None
 
 
+def _nth_departure(index: int) -> Callable[[StarBusData], datetime | None]:
+    def value(data: StarBusData) -> datetime | None:
+        return data.passages[index].departure if len(data.passages) > index else None
+
+    return value
+
+
+def _wait_minutes(data: StarBusData) -> int | None:
+    if data.passage is None:
+        return None
+    seconds = (data.passage.departure - dt_util.utcnow()).total_seconds()
+    return max(0, int(seconds // 60))
+
+
+def _delay(data: StarBusData) -> int | None:
+    return data.passage.delay if data.passage else None
+
+
 def _departure_hhmm(data: StarBusData) -> str | None:
     if data.passage is None:
         return None
@@ -56,6 +74,32 @@ SENSORS: tuple[StarSensorDescription, ...] = (
         object_suffix="prochain_passage",
         device_class=SensorDeviceClass.TIMESTAMP,
         value_fn=_departure,
+    ),
+    StarSensorDescription(
+        key="wait_minutes",
+        object_suffix="attente",
+        native_unit_of_measurement=UnitOfTime.MINUTES,
+        value_fn=_wait_minutes,
+    ),
+    StarSensorDescription(
+        key="second_departure",
+        object_suffix="passage_2",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        value_fn=_nth_departure(1),
+    ),
+    StarSensorDescription(
+        key="third_departure",
+        object_suffix="passage_3",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        value_fn=_nth_departure(2),
+    ),
+    StarSensorDescription(
+        # Delay at the followed stop: expected minus timetabled departure.
+        key="delay",
+        object_suffix="retard",
+        native_unit_of_measurement=UnitOfTime.SECONDS,
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=_delay,
     ),
     StarSensorDescription(
         key="next_departure_time",
@@ -113,13 +157,19 @@ class StarBusSensor(StarBusEntity, SensorEntity):
         """Give the context of the departure on the main sensor."""
         if self.entity_description.key != "next_departure":
             return None
-        passage = self.coordinator.data.passage if self.coordinator.data else None
+        data = self.coordinator.data
+        passage = data.passage if data else None
         return {
             "line": self.coordinator.line,
             "stop": self.coordinator.stop,
             "destination": self.coordinator.destination,
             "vehicle_id": passage.bus_number if passage else None,
             "precision": passage.precision if passage else None,
+            "scheduled": passage.scheduled.isoformat() if passage and passage.scheduled else None,
+            "delay_s": passage.delay if passage else None,
+            "upcoming": [dt_util.as_local(p.departure).strftime("%H:%M") for p in data.passages]
+            if data
+            else [],
         }
 
 

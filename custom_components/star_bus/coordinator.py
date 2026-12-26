@@ -12,8 +12,9 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .api import Passage, Position, StarApiClient, StarApiError, StarRateLimited
+from .api import Alert, Passage, Position, StarApiClient, StarApiError, StarRateLimited
 from .const import (
+    ALERTS_INTERVAL,
     CONF_API_KEY,
     CONF_DESTINATION,
     CONF_LINE,
@@ -29,6 +30,7 @@ from .const import (
     DOMAIN,
     MAX_BACKOFF,
     MAX_RATE_LIMIT_WAIT,
+    PICTOGRAM_RETRY,
 )
 from .quota import QuietHours, QuotaState
 
@@ -44,9 +46,16 @@ _CALLS_SMOOTHING = 0.2
 class StarBusData:
     """What one refresh returns."""
 
-    passage: Passage | None
+    passages: list[Passage]
     position: Position | None
     fetched_at: datetime
+    alerts: list[Alert] | None = None
+    alerts_fetched_at: datetime | None = None
+
+    @property
+    def passage(self) -> Passage | None:
+        """The next departure."""
+        return self.passages[0] if self.passages else None
 
 
 def get_quota(hass: HomeAssistant, api_key: str | None) -> QuotaState:
@@ -100,6 +109,13 @@ class StarBusCoordinator(DataUpdateCoordinator[StarBusData]):
         self.last_position_error: str | None = None
         self.rate_limit_reset: datetime | None = None
         self.sleeping_until: datetime | None = None
+        self.alerts: list[Alert] | None = None
+        self.alerts_fetched_at: datetime | None = None
+        self.last_alerts_error: str | None = None
+        self._alerts_tried_at: datetime | None = None
+        self.pictogram: bytes | None = None
+        self.pictogram_fetched_at: datetime | None = None
+        self._pictogram_tried_at: datetime | None = None
 
     def register(self) -> None:
         """Count this stop in the shared quota budget."""
@@ -116,11 +132,11 @@ class StarBusCoordinator(DataUpdateCoordinator[StarBusData]):
             self.sleeping_until = self.quiet.end_after(now)
             self.update_interval = max(self.sleeping_until - now, timedelta(seconds=1))
             self.consecutive_failures = 0
-            return StarBusData(passage=None, position=None, fetched_at=now)
+            return self._data([], None, now)
         self.sleeping_until = None
 
         try:
-            passage = await self.client.next_passage(
+            passages = await self.client.next_passages(
                 self.line, self.stop, self.destination, self.realtime_only
             )
         except StarApiError as err:
@@ -128,6 +144,7 @@ class StarBusCoordinator(DataUpdateCoordinator[StarBusData]):
             raise UpdateFailed(f"STAR API: {err}") from err
 
         calls = 1
+        passage = passages[0] if passages else None
         position = None
         self.last_position_error = None
         if passage is not None and passage.bus_number:
@@ -141,12 +158,60 @@ class StarBusCoordinator(DataUpdateCoordinator[StarBusData]):
                 self.last_position_error = str(err)
                 _LOGGER.debug("Position of bus %s not read: %s", passage.bus_number, err)
 
+        if self._alerts_tried_at is None or now - self._alerts_tried_at >= ALERTS_INTERVAL:
+            calls += 1
+            await self._refresh_alerts(now)
+
+        if self.pictogram is None and self._pictogram_tried_at is not None:
+            # Setup could not read it: try again, at most once an hour.
+            await self.async_get_pictogram()
+
         self.calls_per_refresh += _CALLS_SMOOTHING * (calls - self.calls_per_refresh)
         self.consecutive_failures = 0
         self.rate_limit_reset = None
         self.update_interval = self._normal_interval(now)
         self.last_success = dt_util.utcnow()
-        return StarBusData(passage=passage, position=position, fetched_at=self.last_success)
+        return self._data(passages, position, self.last_success)
+
+    def _data(
+        self, passages: list[Passage], position: Position | None, now: datetime
+    ) -> StarBusData:
+        return StarBusData(
+            passages=passages,
+            position=position,
+            fetched_at=now,
+            alerts=self.alerts,
+            alerts_fetched_at=self.alerts_fetched_at,
+        )
+
+    async def _refresh_alerts(self, now: datetime) -> None:
+        """Read the alerts of the line. A failure keeps the last list."""
+        self._alerts_tried_at = now
+        try:
+            self.alerts = await self.client.line_alerts(self.line)
+        except StarApiError as err:
+            self.last_alerts_error = str(err)
+            _LOGGER.debug("Alerts of line %s not read: %s", self.line, err)
+            return
+        self.last_alerts_error = None
+        self.alerts_fetched_at = now
+
+    async def async_get_pictogram(self) -> bytes | None:
+        """Return the line pictogram. It is read once, then kept in memory."""
+        if self.pictogram is not None:
+            return self.pictogram
+        now = dt_util.utcnow()
+        if self._pictogram_tried_at and now - self._pictogram_tried_at < PICTOGRAM_RETRY:
+            return None
+        self._pictogram_tried_at = now
+        try:
+            self.pictogram = await self.client.line_pictogram(self.line)
+        except StarApiError as err:
+            _LOGGER.debug("Pictogram of line %s not read: %s", self.line, err)
+            return None
+        if self.pictogram is not None:
+            self.pictogram_fetched_at = now
+        return self.pictogram
 
     def _normal_interval(self, now: datetime) -> timedelta:
         """The configured interval, made longer when the daily quota needs it."""

@@ -60,6 +60,18 @@
       "next_departure": {
         "name": "Prochain passage"
       },
+      "wait_minutes": {
+        "name": "Attente"
+      },
+      "second_departure": {
+        "name": "Passage suivant"
+      },
+      "third_departure": {
+        "name": "Troisième passage"
+      },
+      "delay": {
+        "name": "Retard à l'arrêt"
+      },
       "next_departure_time": {
         "name": "Heure de passage"
       },
@@ -76,6 +88,16 @@
     "device_tracker": {
       "bus": {
         "name": "Bus"
+      }
+    },
+    "binary_sensor": {
+      "disruption": {
+        "name": "Perturbation sur la ligne"
+      }
+    },
+    "image": {
+      "pictogram": {
+        "name": "Pictogramme de la ligne"
       }
     }
   }

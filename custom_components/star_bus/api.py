@@ -13,8 +13,12 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     API_BASE,
+    DATASET_ALERTS,
     DATASET_PASSAGES,
+    DATASET_PICTOGRAMS,
     DATASET_POSITIONS,
+    PASSAGES_COUNT,
+    PICTOGRAM_RESOLUTION,
     PRECISION_REALTIME,
     REQUEST_TIMEOUT,
 )
@@ -71,12 +75,20 @@ class StarInvalidResponse(StarApiError):
 
 @dataclass(slots=True)
 class Passage:
-    """The next departure at a stop."""
+    """A departure at a stop."""
 
     departure: datetime
     bus_number: str | None
     destination: str | None
     precision: str | None
+    scheduled: datetime | None = None
+
+    @property
+    def delay(self) -> int | None:
+        """Seconds between the expected and the timetabled departure (late > 0)."""
+        if self.scheduled is None:
+            return None
+        return round((self.departure - self.scheduled).total_seconds())
 
 
 @dataclass(slots=True)
@@ -87,6 +99,36 @@ class Position:
     longitude: float
     # ecartsecondes: seconds between the bus and its timetable, as published.
     schedule_deviation: int | None = None
+    # etat: "En ligne", "Haut-le-pied", "Hors-service" or "Inconnu".
+    status: str | None = None
+
+
+@dataclass(slots=True)
+class Alert:
+    """A traffic alert on a line."""
+
+    id: str
+    title: str
+    description: str | None
+    level: str | None
+    start: datetime | None
+    end: datetime | None
+    url: str | None
+
+    def active_at(self, moment: datetime) -> bool:
+        """Return True when the alert applies at this moment."""
+        if self.start is not None and moment < self.start:
+            return False
+        return self.end is None or moment <= self.end
+
+
+def _parse_dt(value: Any) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    parsed = dt_util.parse_datetime(value)
+    if parsed is not None and parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=dt_util.DEFAULT_TIME_ZONE)
+    return parsed
 
 
 def _natural_key(value: str) -> tuple:
@@ -125,12 +167,11 @@ class StarApiClient:
         """Return True when an API key is used."""
         return self._api_key is not None
 
-    async def _get(self, path: str, params: list[tuple[str, str]]) -> Any:
-        """GET a URL and return the decoded JSON."""
-        headers = {"Accept": "application/json"}
+    async def _fetch(self, url: str, params: list[tuple[str, str]], accept: str) -> bytes:
+        """GET a URL and return the body. Map every failure to a StarApiError."""
+        headers = {"Accept": accept}
         if self._api_key:
             headers["Authorization"] = f"Apikey {self._api_key}"
-        url = f"{API_BASE}/{path}"
         try:
             async with self._session.get(
                 url,
@@ -142,8 +183,8 @@ class StarApiClient:
                 self.last_status = resp.status
                 if self._quota is not None:
                     self._quota.update_from_headers(resp.headers)
-                text = await resp.text()
-                self.last_body = text[:BODY_EXCERPT]
+                body = await resp.read()
+                status = resp.status
         except TimeoutError as err:
             self._fail(None, "timeout")
             raise StarConnectionError("Timeout") from err
@@ -154,13 +195,18 @@ class StarApiClient:
             self._fail(None, f"{type(err).__name__}: {err}")
             raise StarConnectionError(f"{type(err).__name__}: {err}") from err
 
+        if status == 200:
+            self.last_error = None
+            return body
+
+        text = body.decode("utf-8", "replace")
+        self.last_body = text[:BODY_EXCERPT]
         payload: Any = None
         try:
             payload = json.loads(text)
         except ValueError:
             payload = None
-
-        if resp.status == 429:
+        if status == 429:
             reset = None
             errorcode = None
             message = "Rate limited"
@@ -179,17 +225,21 @@ class StarApiClient:
                 else:
                     self._quota.exhausted(reset)
             raise err
-        if resp.status in (401, 403):
-            self.last_error = f"HTTP {resp.status}"
-            raise StarAuthError(resp.status, f"HTTP {resp.status}")
-        if resp.status != 200:
-            self.last_error = f"HTTP {resp.status}"
-            raise StarServerError(resp.status, f"HTTP {resp.status}")
-        if payload is None:
+        self.last_error = f"HTTP {status}"
+        if status in (401, 403):
+            raise StarAuthError(status, f"HTTP {status}")
+        raise StarServerError(status, f"HTTP {status}")
+
+    async def _get(self, path: str, params: list[tuple[str, str]]) -> Any:
+        """GET a dataset URL and return the decoded JSON."""
+        body = await self._fetch(f"{API_BASE}/{path}", params, "application/json")
+        text = body.decode("utf-8", "replace")
+        self.last_body = text[:BODY_EXCERPT]
+        try:
+            return json.loads(text)
+        except ValueError as err:
             self.last_error = "invalid JSON"
-            raise StarInvalidResponse("Invalid JSON")
-        self.last_error = None
-        return payload
+            raise StarInvalidResponse("Invalid JSON") from err
 
     def _fail(self, status: int | None, message: str) -> None:
         self.last_status = status
@@ -203,37 +253,48 @@ class StarApiClient:
             raise StarInvalidResponse("No 'results' list in the response")
         return [r for r in payload["results"] if isinstance(r, dict)]
 
-    async def next_passage(
-        self, line: str, stop: str, destination: str, realtime_only: bool = True
-    ) -> Passage | None:
-        """Return the next departure, or None when there is none."""
+    async def next_passages(
+        self,
+        line: str,
+        stop: str,
+        destination: str,
+        realtime_only: bool = True,
+        count: int = PASSAGES_COUNT,
+    ) -> list[Passage]:
+        """Return the next departures, soonest first (an empty list when there is none)."""
         params = [
             ("order_by", "depart"),
-            ("limit", "1"),
+            ("limit", str(count)),
             ("refine", f"nomcourtligne:{_quote(line)}"),
             ("refine", f"nomarret:{_quote(stop)}"),
             ("refine", f"destination:{_quote(destination)}"),
         ]
         if realtime_only:
             params.append(("refine", f"precision:{_quote(PRECISION_REALTIME)}"))
-        results = await self._records(DATASET_PASSAGES, params)
-        if not results:
-            return None
-        rec = results[0]
-        raw = rec.get("depart")
-        departure = dt_util.parse_datetime(raw) if isinstance(raw, str) else None
-        if departure is None:
-            self.last_error = "unexpected JSON"
-            raise StarInvalidResponse(f"Bad 'depart' value: {raw!r}")
-        if departure.tzinfo is None:
-            departure = departure.replace(tzinfo=dt_util.DEFAULT_TIME_ZONE)
-        number = rec.get("numerobus")
-        return Passage(
-            departure=departure,
-            bus_number=str(number) if number not in (None, "") else None,
-            destination=rec.get("destination"),
-            precision=rec.get("precision"),
-        )
+        passages = []
+        for rec in await self._records(DATASET_PASSAGES, params):
+            departure = _parse_dt(rec.get("depart"))
+            if departure is None:
+                self.last_error = "unexpected JSON"
+                raise StarInvalidResponse(f"Bad 'depart' value: {rec.get('depart')!r}")
+            number = rec.get("numerobus")
+            passages.append(
+                Passage(
+                    departure=departure,
+                    bus_number=str(number) if number not in (None, "") else None,
+                    destination=rec.get("destination"),
+                    precision=rec.get("precision"),
+                    scheduled=_parse_dt(rec.get("departtheorique")),
+                )
+            )
+        return passages
+
+    async def next_passage(
+        self, line: str, stop: str, destination: str, realtime_only: bool = True
+    ) -> Passage | None:
+        """Return the next departure, or None when there is none."""
+        passages = await self.next_passages(line, stop, destination, realtime_only, 1)
+        return passages[0] if passages else None
 
     async def vehicle_position(
         self, line: str, destination: str, bus_number: str
@@ -256,11 +317,53 @@ class StarApiClient:
         except (KeyError, TypeError, ValueError):
             return None
         deviation = results[0].get("ecartsecondes")
+        status = results[0].get("etat")
         return Position(
             lat,
             lon,
             int(deviation) if isinstance(deviation, (int, float)) else None,
+            str(status) if status else None,
         )
+
+    async def line_alerts(self, line: str) -> list[Alert]:
+        """Return the traffic alerts of a line, current and announced."""
+        params = [
+            ("order_by", "debutvalidite"),
+            ("limit", "50"),
+            ("refine", f"nomcourtligne:{_quote(line)}"),
+        ]
+        alerts = []
+        for rec in await self._records(DATASET_ALERTS, params):
+            level = rec.get("niveau")
+            if isinstance(level, list):
+                level = ", ".join(str(v) for v in level) or None
+            alerts.append(
+                Alert(
+                    id=str(rec.get("idperturbation") or ""),
+                    title=str(rec.get("titre") or ""),
+                    description=rec.get("description"),
+                    level=level,
+                    start=_parse_dt(rec.get("debutvalidite")),
+                    end=_parse_dt(rec.get("finvalidite")),
+                    url=rec.get("url"),
+                )
+            )
+        return alerts
+
+    async def line_pictogram(self, line: str) -> bytes | None:
+        """Return the PNG pictogram of a line, or None when the dataset has none."""
+        params = [
+            ("order_by", "date desc"),
+            ("limit", "1"),
+            ("refine", f"nomcourtligne:{_quote(line)}"),
+            ("refine", f"resolution:{_quote(PICTOGRAM_RESOLUTION)}"),
+        ]
+        results = await self._records(DATASET_PICTOGRAMS, params)
+        image = results[0].get("image") if results else None
+        url = image.get("url") if isinstance(image, dict) else None
+        if not isinstance(url, str) or not url.startswith(API_BASE):
+            return None
+        return await self._fetch(url, [], "image/png")
 
     async def _distinct(self, field: str, refines: list[tuple[str, str]]) -> list[str]:
         """Return the sorted distinct values of a field in the passages dataset."""

@@ -43,6 +43,16 @@ class StarBusTracker(StarBusEntity, TrackerEntity):
         return data.position.longitude if data and data.position else None
 
     @property
+    def extra_state_attributes(self) -> dict[str, str | int | None]:
+        """Give the bus status and its gap to the timetable."""
+        data = self.coordinator.data
+        position = data.position if data else None
+        return {
+            "status": position.status if position else None,
+            "schedule_deviation_s": position.schedule_deviation if position else None,
+        }
+
+    @property
     def location_accuracy(self) -> float:
         """GPS accuracy is not published."""
         return 0

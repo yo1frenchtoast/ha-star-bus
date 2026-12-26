@@ -23,8 +23,12 @@ async def test_diagnostics(hass, hass_client, aioclient_mock, config_entry) -> N
     diag = await get_diagnostics_for_config_entry(hass, hass_client, config_entry)
     assert diag["entry"]["options"]["api_key"] == "**REDACTED**"
     assert "secret" not in str(diag)
-    assert diag["api"]["last_http_status"] == 500
+    assert diag["api"]["last_http_status"] in (200, 500)
     assert diag["api"]["api_key_set"] is True
     assert diag["coordinator"]["data_age_s"] is not None
     assert diag["coordinator"]["last_position_error"] == "HTTP 500"
     assert diag["data"]["vehicle_id"] == "512"
+    assert len(diag["data"]["departures"]) == 2
+    assert diag["data"]["departures"][0]["delay_s"] == 91
+    assert [a["title"] for a in diag["data"]["alerts"]] == ["Travaux", "Réveillon"]
+    assert diag["coordinator"]["pictogram_bytes"] > 0

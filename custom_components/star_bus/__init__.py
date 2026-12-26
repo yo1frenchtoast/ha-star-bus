@@ -7,7 +7,12 @@ from homeassistant.core import HomeAssistant
 
 from .coordinator import StarBusConfigEntry, StarBusCoordinator
 
-PLATFORMS: list[Platform] = [Platform.DEVICE_TRACKER, Platform.SENSOR]
+PLATFORMS: list[Platform] = [
+    Platform.BINARY_SENSOR,
+    Platform.DEVICE_TRACKER,
+    Platform.IMAGE,
+    Platform.SENSOR,
+]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: StarBusConfigEntry) -> bool:

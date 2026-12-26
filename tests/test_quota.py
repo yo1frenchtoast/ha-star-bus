@@ -13,7 +13,18 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.star_bus.const import DOMAIN
 from custom_components.star_bus.quota import QuietHours, QuotaState, active_seconds
 
-from .conftest import PASSAGE_OK, PASSAGES_URL, POSITION_OK, POSITIONS_URL, SENSOR, TRACKER
+from .conftest import (
+    ALERTS_URL,
+    PASSAGE_OK,
+    PASSAGES_URL,
+    POSITION_OK,
+    POSITIONS_URL,
+    SENSOR,
+    TRACKER,
+    calls_to,
+    mock_slow_datasets,
+    realtime_calls,
+)
 
 PARIS = "Europe/Paris"
 
@@ -109,12 +120,17 @@ async def test_coordinator_stretches_interval(
 
     coordinator = config_entry.runtime_data
     assert coordinator.quota.remaining == 200
-    # 190 usable calls, 2 per refresh, one stop: 95 refreshes in 10 h, about 379 s.
-    assert coordinator.update_interval.total_seconds() == pytest.approx(36000 / 95, rel=0.01)
+    # 190 usable calls over 10 h, divided by the average calls per refresh (about 2:
+    # one passage call, one position call, and now and then an alerts call).
+    per_refresh = coordinator.calls_per_refresh
+    assert 2 <= per_refresh <= 2.5
+    expected = 36000 / (190 / per_refresh)
+    assert coordinator.update_interval.total_seconds() == pytest.approx(expected, rel=0.01)
     assert hass.states.get(SENSOR).state != STATE_UNKNOWN
 
     # With plenty of calls left, the configured interval is kept.
     aioclient_mock.clear_requests()
+    mock_slow_datasets(aioclient_mock)
     big = {"X-RateLimit-Remaining": "100000", "X-RateLimit-Reset": reset}
     aioclient_mock.get(PASSAGES_URL, json=PASSAGE_OK, headers=big)
     aioclient_mock.get(POSITIONS_URL, json=POSITION_OK, headers=big)
@@ -170,7 +186,8 @@ async def test_night_pause(
     await hass.async_block_till_done()
 
     coordinator = config_entry.runtime_data
-    assert aioclient_mock.call_count == 0
+    assert realtime_calls(aioclient_mock) == 0
+    assert calls_to(aioclient_mock, ALERTS_URL) == 0
     assert coordinator.last_update_success
     assert hass.states.get(SENSOR).state == STATE_UNKNOWN
     assert hass.states.get(TRACKER).state == STATE_UNKNOWN
@@ -180,7 +197,7 @@ async def test_night_pause(
     # At 05:00 the calls start again.
     freezer.move_to(_paris(2026, 12, 22, 5, 0))
     await coordinator.async_refresh()
-    assert aioclient_mock.call_count == 2
+    assert realtime_calls(aioclient_mock) == 2
     assert coordinator.sleeping_until is None
     assert coordinator.update_interval == timedelta(seconds=60)
 
@@ -202,7 +219,7 @@ async def test_reset_inside_night_pause(
     assert coordinator.update_interval == timedelta(hours=5, seconds=30)
 
     freezer.move_to(_paris(2026, 12, 22, 1, 0, 30))
-    calls = aioclient_mock.call_count
+    calls = realtime_calls(aioclient_mock)
     await coordinator.async_refresh()
-    assert aioclient_mock.call_count == calls
+    assert realtime_calls(aioclient_mock) == calls
     assert coordinator.update_interval == timedelta(hours=3, minutes=59, seconds=30)

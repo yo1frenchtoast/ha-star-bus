@@ -28,6 +28,9 @@ from .conftest import (
     SENSOR,
     TIME,
     TRACKER,
+    calls_to,
+    mock_slow_datasets,
+    realtime_calls,
 )
 
 
@@ -68,8 +71,9 @@ async def test_nominal(hass, aioclient_mock: AiohttpClientMocker, config_entry) 
 
     assert er.async_get(hass).async_get(NUMBER).entity_category is EntityCategory.DIAGNOSTIC
 
-    assert aioclient_mock.call_count == 2
+    assert realtime_calls(aioclient_mock) == 2
     passage_url = aioclient_mock.mock_calls[0][1]
+    assert passage_url.query["limit"] == "3"
     refines = passage_url.query.getall("refine")
     assert 'nomcourtligne:"C1"' in refines
     assert 'nomarret:"Domaine"' in refines
@@ -89,7 +93,8 @@ async def test_empty_results(hass, aioclient_mock, config_entry) -> None:
     assert hass.states.get(SENSOR).state == STATE_UNKNOWN
     assert hass.states.get(NUMBER).state == STATE_UNKNOWN
     assert hass.states.get(TRACKER).state == STATE_UNKNOWN
-    assert aioclient_mock.call_count == 1
+    assert realtime_calls(aioclient_mock) == 1
+    assert calls_to(aioclient_mock, POSITIONS_URL) == 0
     assert config_entry.runtime_data.consecutive_failures == 0
 
 
@@ -146,6 +151,7 @@ async def test_backoff_cap_and_recovery(hass, aioclient_mock, config_entry, capl
     assert coordinator.update_interval == timedelta(minutes=15)
 
     aioclient_mock.clear_requests()
+    mock_slow_datasets(aioclient_mock)
     aioclient_mock.get(PASSAGES_URL, json=PASSAGE_OK)
     aioclient_mock.get(POSITIONS_URL, json=POSITION_OK)
     with caplog.at_level(logging.INFO):
@@ -180,6 +186,7 @@ async def test_domain_quota_does_not_zero_own_quota(hass, aioclient_mock, config
     assert quota.remaining == 18151
 
     aioclient_mock.clear_requests()
+    mock_slow_datasets(aioclient_mock)
     aioclient_mock.get(PASSAGES_URL, status=429, json=RATE_LIMITED)
     await _refresh(hass, config_entry)
     assert quota.remaining == 18151
