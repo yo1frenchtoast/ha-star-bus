@@ -18,7 +18,8 @@ Intégration personnalisée qui donne le prochain passage en temps réel d'une l
 | --- | --- |
 | `sensor.star_c1_domaine_saint_gregoire_prochain_passage` | Horodatage du prochain départ (device_class `timestamp`) |
 | `sensor.star_c1_domaine_saint_gregoire_heure_passage` | Heure locale `HH:MM` du prochain départ |
-| `sensor.star_c1_domaine_saint_gregoire_numero_bus` | Numéro du bus |
+| `sensor.star_c1_domaine_saint_gregoire_numero_bus` | Diagnostic : identifiant interne du véhicule (sert à trouver sa position ; ce n'est pas le numéro peint sur le bus, il peut être négatif) |
+| `sensor.star_c1_domaine_saint_gregoire_ecart_horaire` | Écart du bus à son horaire, en secondes (champ `ecartsecondes` de l'API, tel que publié) |
 | `sensor.star_c1_domaine_saint_gregoire_derniere_mise_a_jour` | Diagnostic : heure de la dernière réponse valide. Toujours disponible. Attributs : dernier code HTTP, dernière erreur, échecs consécutifs, prochain essai. |
 | `device_tracker.star_c1_domaine_saint_gregoire_bus` | Position du bus (GPS) |
 
@@ -30,9 +31,9 @@ Intégration personnalisée qui donne le prochain passage en temps réel d'une l
 
 Les listes du formulaire montrent seulement les lignes et arrêts qui ont des passages dans l'heure. Vous pouvez aussi saisir la valeur exacte (par exemple la nuit, ou quand l'API ne répond pas).
 
-## Clé API (facultative)
+## Clé API (fortement conseillée)
 
-Sans clé, les appels comptent dans le quota anonyme du domaine (150 000 appels par jour). Ce quota peut être épuisé par d'autres utilisateurs. Créez un compte sur https://data.explore.star.fr, générez une clé API dans votre profil, puis ajoutez-la dans les options de l'intégration.
+Sans clé, deux quotas s'appliquent : 20 000 appels par jour pour votre adresse IP, et un quota anonyme commun à tous les utilisateurs du domaine (150 000 appels par jour). Ce quota commun est souvent épuisé en fin de journée par d'autres utilisateurs : l'API répond alors HTTP 429 (`errorcode` 10003) jusqu'à minuit UTC. Avec une clé, les appels comptent sur le quota du compte (2 000 000 par jour constatés en décembre 2026). Créez un compte sur https://data.explore.star.fr, générez une clé API dans votre profil, puis ajoutez-la dans les options de l'intégration.
 
 ## Développement
 

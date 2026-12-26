@@ -95,6 +95,8 @@ class QuotaState:
     remaining: int | None = None
     reset: datetime | None = None
     updated: datetime | None = None
+    # Set when the anonymous quota of the whole domain is used up (not ours).
+    domain_blocked_until: datetime | None = None
     coordinators: set[StarBusCoordinator] = field(default_factory=set)
 
     def update_from_headers(self, headers: Mapping[str, str]) -> None:
@@ -118,6 +120,7 @@ class QuotaState:
         if best is None:
             return
         self.remaining, self.limit, reset = best
+        self.domain_blocked_until = None
         now = dt_util.utcnow()
         self.reset = reset if reset is not None and reset > now else _next_utc_midnight(now)
         self.updated = now
@@ -128,6 +131,13 @@ class QuotaState:
         self.remaining = 0
         self.reset = reset if reset is not None and reset > now else _next_utc_midnight(now)
         self.updated = now
+
+    def domain_blocked(self, reset: datetime | None) -> None:
+        """The API answered 429 for the domain-wide anonymous quota."""
+        now = dt_util.utcnow()
+        self.domain_blocked_until = (
+            reset if reset is not None and reset > now else (_next_utc_midnight(now))
+        )
 
     def calls_per_round(self) -> float:
         """Calls made when every followed stop refreshes once."""

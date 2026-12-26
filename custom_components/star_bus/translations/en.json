@@ -64,7 +64,10 @@
         "name": "Departure time"
       },
       "bus_number": {
-        "name": "Bus number"
+        "name": "Vehicle ID"
+      },
+      "schedule_deviation": {
+        "name": "Schedule deviation"
       },
       "last_update": {
         "name": "Last update"

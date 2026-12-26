@@ -64,7 +64,10 @@
         "name": "Heure de passage"
       },
       "bus_number": {
-        "name": "Numéro du bus"
+        "name": "Identifiant du bus"
+      },
+      "schedule_deviation": {
+        "name": "Écart à l'horaire"
       },
       "last_update": {
         "name": "Dernière mise à jour"

@@ -16,6 +16,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from .conftest import (
+    DEVIATION,
     EMPTY,
     LAST,
     NUMBER,
@@ -57,6 +58,15 @@ async def test_nominal(hass, aioclient_mock: AiohttpClientMocker, config_entry) 
     assert tracker.attributes["latitude"] == 48.1234
     assert tracker.attributes["longitude"] == -1.6712
     assert hass.states.get(LAST).state != STATE_UNKNOWN
+    assert hass.states.get(DEVIATION).state == "213"
+    assert hass.states.get(DEVIATION).attributes["unit_of_measurement"] == "s"
+    assert hass.states.get(SENSOR).attributes["vehicle_id"] == "512"
+
+    # The vehicle ID is a diagnostic entity: it is an internal ID, not the fleet number.
+    from homeassistant.const import EntityCategory
+    from homeassistant.helpers import entity_registry as er
+
+    assert er.async_get(hass).async_get(NUMBER).entity_category is EntityCategory.DIAGNOSTIC
 
     assert aioclient_mock.call_count == 2
     passage_url = aioclient_mock.mock_calls[0][1]
@@ -154,6 +164,42 @@ async def test_rate_limited_waits_for_reset(hass, aioclient_mock, config_entry) 
     assert coordinator.update_interval == timedelta(hours=24)
     assert coordinator.rate_limit_reset is not None
     assert hass.states.get(LAST).attributes["last_http_status"] == 429
+
+
+async def test_domain_quota_does_not_zero_own_quota(hass, aioclient_mock, config_entry) -> None:
+    """errorcode 10003 is the anonymous quota of the whole domain, not ours."""
+    reset = "2099-01-01T00:00:00+00:00"
+    aioclient_mock.get(
+        PASSAGES_URL,
+        json=PASSAGE_OK,
+        headers={"X-RateLimit-Remaining": "18151", "X-RateLimit-Reset": reset},
+    )
+    aioclient_mock.get(POSITIONS_URL, json=POSITION_OK)
+    await _setup(hass, config_entry)
+    quota = config_entry.runtime_data.quota
+    assert quota.remaining == 18151
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(PASSAGES_URL, status=429, json=RATE_LIMITED)
+    await _refresh(hass, config_entry)
+    assert quota.remaining == 18151
+    assert quota.domain_blocked_until is not None
+    attrs = hass.states.get(LAST).attributes
+    assert attrs["quota_remaining"] == 18151
+    assert attrs["domain_quota_blocked_until"] == "2099-01-01T00:00:00+00:00"
+    # The coordinator still waits for the reset named in the 429.
+    assert config_entry.runtime_data.update_interval == timedelta(hours=24)
+
+
+async def test_position_without_deviation(hass, aioclient_mock, config_entry) -> None:
+    """A position without ecartsecondes gives an unknown deviation, not an error."""
+    aioclient_mock.get(PASSAGES_URL, json=PASSAGE_OK)
+    aioclient_mock.get(
+        POSITIONS_URL, json={"results": [{"coordonnees": {"lon": -1.6, "lat": 48.1}}]}
+    )
+    await _setup(hass, config_entry)
+    assert hass.states.get(DEVIATION).state == STATE_UNKNOWN
+    assert hass.states.get(TRACKER).attributes["latitude"] == 48.1
 
 
 async def test_position_failure_keeps_departure(hass, aioclient_mock, config_entry) -> None:

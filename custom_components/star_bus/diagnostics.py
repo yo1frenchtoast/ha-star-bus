@@ -52,6 +52,9 @@ async def async_get_config_entry_diagnostics(
             "remaining": c.quota.remaining,
             "reset": c.quota.reset.isoformat() if c.quota.reset else None,
             "updated": c.quota.updated.isoformat() if c.quota.updated else None,
+            "domain_blocked_until": (
+                c.quota.domain_blocked_until.isoformat() if c.quota.domain_blocked_until else None
+            ),
             "stops_sharing": len(c.quota.coordinators),
             "calls_per_round": round(c.quota.calls_per_round(), 2),
         },
@@ -59,10 +62,11 @@ async def async_get_config_entry_diagnostics(
         if data is None
         else {
             "departure": data.passage.departure.isoformat() if data.passage else None,
-            "bus_number": data.passage.bus_number if data.passage else None,
+            "vehicle_id": data.passage.bus_number if data.passage else None,
             "precision": data.passage.precision if data.passage else None,
             "position": [data.position.latitude, data.position.longitude]
             if data.position
             else None,
+            "schedule_deviation_s": data.position.schedule_deviation if data.position else None,
         },
     }

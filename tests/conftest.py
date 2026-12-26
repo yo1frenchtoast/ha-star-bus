@@ -35,7 +35,9 @@ PASSAGE_OK = {
 }
 POSITION_OK = {
     "total_count": 1,
-    "results": [{"numerobus": 512, "coordonnees": {"lon": -1.6712, "lat": 48.1234}}],
+    "results": [
+        {"numerobus": 512, "coordonnees": {"lon": -1.6712, "lat": 48.1234}, "ecartsecondes": 213}
+    ],
 }
 EMPTY = {"total_count": 0, "results": []}
 RATE_LIMITED = {
@@ -50,6 +52,7 @@ SENSOR = "sensor.star_c1_domaine_saint_gregoire_prochain_passage"
 TIME = "sensor.star_c1_domaine_saint_gregoire_heure_passage"
 NUMBER = "sensor.star_c1_domaine_saint_gregoire_numero_bus"
 LAST = "sensor.star_c1_domaine_saint_gregoire_derniere_mise_a_jour"
+DEVIATION = "sensor.star_c1_domaine_saint_gregoire_ecart_horaire"
 TRACKER = "device_tracker.star_c1_domaine_saint_gregoire_bus"
 
 

@@ -11,8 +11,9 @@ from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
     SensorEntityDescription,
+    SensorStateClass,
 )
-from homeassistant.const import EntityCategory
+from homeassistant.const import EntityCategory, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
@@ -37,6 +38,10 @@ def _bus_number(data: StarBusData) -> str | None:
     return data.passage.bus_number if data.passage else None
 
 
+def _schedule_deviation(data: StarBusData) -> int | None:
+    return data.position.schedule_deviation if data.position else None
+
+
 @dataclass(frozen=True, kw_only=True)
 class StarSensorDescription(SensorEntityDescription):
     """Describe a STAR Bus sensor."""
@@ -58,9 +63,18 @@ SENSORS: tuple[StarSensorDescription, ...] = (
         value_fn=_departure_hhmm,
     ),
     StarSensorDescription(
+        # An internal vehicle ID (it can be negative), not the fleet number.
         key="bus_number",
         object_suffix="numero_bus",
+        entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=_bus_number,
+    ),
+    StarSensorDescription(
+        key="schedule_deviation",
+        object_suffix="ecart_horaire",
+        native_unit_of_measurement=UnitOfTime.SECONDS,
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=_schedule_deviation,
     ),
 )
 
@@ -104,7 +118,7 @@ class StarBusSensor(StarBusEntity, SensorEntity):
             "line": self.coordinator.line,
             "stop": self.coordinator.stop,
             "destination": self.coordinator.destination,
-            "bus_number": passage.bus_number if passage else None,
+            "vehicle_id": passage.bus_number if passage else None,
             "precision": passage.precision if passage else None,
         }
 
@@ -143,4 +157,7 @@ class StarLastUpdateSensor(StarBusEntity, SensorEntity):
             "quota_remaining": c.quota.remaining,
             "quota_reset": c.quota.reset.isoformat() if c.quota.reset else None,
             "sleeping_until": c.sleeping_until.isoformat() if c.sleeping_until else None,
+            "domain_quota_blocked_until": (
+                c.quota.domain_blocked_until.isoformat() if c.quota.domain_blocked_until else None
+            ),
         }

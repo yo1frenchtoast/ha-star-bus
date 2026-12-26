@@ -47,10 +47,22 @@ class StarAuthError(StarServerError):
 class StarRateLimited(StarServerError):
     """The API quota is used up."""
 
-    def __init__(self, message: str, reset_time: datetime | None) -> None:
-        """Keep the time when the quota comes back."""
+    def __init__(
+        self, message: str, reset_time: datetime | None, errorcode: int | None = None
+    ) -> None:
+        """Keep the time when the quota comes back and the Opendatasoft error code."""
         super().__init__(429, message)
         self.reset_time = reset_time
+        self.errorcode = errorcode
+
+    @property
+    def domain_wide(self) -> bool:
+        """True when the quota shared by all anonymous users of the domain is used up."""
+        return self.errorcode == ERRORCODE_DOMAIN_QUOTA
+
+
+# Opendatasoft: "Too many requests on the domain" (anonymous quota shared by everyone).
+ERRORCODE_DOMAIN_QUOTA = 10003
 
 
 class StarInvalidResponse(StarApiError):
@@ -73,6 +85,8 @@ class Position:
 
     latitude: float
     longitude: float
+    # ecartsecondes: seconds between the bus and its timetable, as published.
+    schedule_deviation: int | None = None
 
 
 def _natural_key(value: str) -> tuple:
@@ -148,15 +162,23 @@ class StarApiClient:
 
         if resp.status == 429:
             reset = None
+            errorcode = None
             message = "Rate limited"
             if isinstance(payload, dict):
                 message = str(payload.get("error") or message)
                 if isinstance(payload.get("reset_time"), str):
                     reset = dt_util.parse_datetime(payload["reset_time"])
+                if isinstance(payload.get("errorcode"), int):
+                    errorcode = payload["errorcode"]
             self.last_error = f"HTTP 429: {message}"
+            err = StarRateLimited(message, reset, errorcode)
             if self._quota is not None:
-                self._quota.exhausted(reset)
-            raise StarRateLimited(message, reset)
+                if err.domain_wide:
+                    # Our own quota is not used up: keep its count, note the block apart.
+                    self._quota.domain_blocked(reset)
+                else:
+                    self._quota.exhausted(reset)
+            raise err
         if resp.status in (401, 403):
             self.last_error = f"HTTP {resp.status}"
             raise StarAuthError(resp.status, f"HTTP {resp.status}")
@@ -230,9 +252,15 @@ class StarApiClient:
         if not isinstance(coords, dict):
             return None
         try:
-            return Position(float(coords["lat"]), float(coords["lon"]))
+            lat, lon = float(coords["lat"]), float(coords["lon"])
         except (KeyError, TypeError, ValueError):
             return None
+        deviation = results[0].get("ecartsecondes")
+        return Position(
+            lat,
+            lon,
+            int(deviation) if isinstance(deviation, (int, float)) else None,
+        )
 
     async def _distinct(self, field: str, refines: list[tuple[str, str]]) -> list[str]:
         """Return the sorted distinct values of a field in the passages dataset."""

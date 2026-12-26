@@ -27,4 +27,4 @@ async def test_diagnostics(hass, hass_client, aioclient_mock, config_entry) -> N
     assert diag["api"]["api_key_set"] is True
     assert diag["coordinator"]["data_age_s"] is not None
     assert diag["coordinator"]["last_position_error"] == "HTTP 500"
-    assert diag["data"]["bus_number"] == "512"
+    assert diag["data"]["vehicle_id"] == "512"
