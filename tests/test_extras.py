@@ -184,3 +184,14 @@ async def test_pictogram_retried_later(
     freezer.tick(timedelta(hours=1, seconds=1))
     await coordinator.async_refresh()
     assert calls_to(aioclient_mock, PICTO_URL) == 2
+
+
+async def test_side_calls_keep_main_status(hass, aioclient_mock, config_entry) -> None:
+    """A good pictogram or alerts answer does not hide a 429 on the departures."""
+    aioclient_mock.get(
+        PASSAGES_URL, status=429, json={"error": "quota", "reset_time": "2099-01-01T00:00:00Z"}
+    )
+    await _setup(hass, config_entry)
+    coordinator = config_entry.runtime_data
+    await coordinator.async_get_pictogram()
+    assert coordinator.client.last_status == 429

@@ -101,7 +101,11 @@ class StarBusCoordinator(DataUpdateCoordinator[StarBusData]):
             )
         api_key = options.get(CONF_API_KEY, entry.data.get(CONF_API_KEY)) or None
         self.quota = get_quota(hass, api_key)
-        self.client = StarApiClient(async_get_clientsession(hass), api_key, self.quota)
+        session = async_get_clientsession(hass)
+        self.client = StarApiClient(session, api_key, self.quota)
+        # Alerts and pictogram use their own client: same key and quota, but their
+        # answers must not replace the status of the departure call in diagnostics.
+        self.side_client = StarApiClient(session, api_key, self.quota)
         # Start pessimistic: one passage call and one position call.
         self.calls_per_refresh = 2.0
         self.consecutive_failures = 0
@@ -188,7 +192,7 @@ class StarBusCoordinator(DataUpdateCoordinator[StarBusData]):
         """Read the alerts of the line. A failure keeps the last list."""
         self._alerts_tried_at = now
         try:
-            self.alerts = await self.client.line_alerts(self.line)
+            self.alerts = await self.side_client.line_alerts(self.line)
         except StarApiError as err:
             self.last_alerts_error = str(err)
             _LOGGER.debug("Alerts of line %s not read: %s", self.line, err)
@@ -205,7 +209,7 @@ class StarBusCoordinator(DataUpdateCoordinator[StarBusData]):
             return None
         self._pictogram_tried_at = now
         try:
-            self.pictogram = await self.client.line_pictogram(self.line)
+            self.pictogram = await self.side_client.line_pictogram(self.line)
         except StarApiError as err:
             _LOGGER.debug("Pictogram of line %s not read: %s", self.line, err)
             return None
