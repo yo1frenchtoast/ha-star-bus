@@ -42,3 +42,7 @@ uv venv -p 3.14 .venv && uv pip install -p .venv -r requirements_test.txt
 .venv/bin/python -m pytest
 uvx ruff check . && uvx ruff format --check .
 ```
+
+## Logo
+
+Les images de `custom_components/star_bus/brand/` sont tirées du logo publié sur https://www.star.fr (fond rendu transparent, variantes claires et sombres). Le logo STAR est une marque de Rennes Métropole / Keolis Rennes. Cette intégration est un projet personnel, sans lien avec eux.
