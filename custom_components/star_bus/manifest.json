@@ -1,6 +1,7 @@
 {
   "domain": "star_bus",
   "name": "STAR Bus (Rennes)",
+  "categories": ["vehicles_transport.public_transport"],
   "codeowners": ["@yo1frenchtoast"],
   "config_flow": true,
   "dependencies": [],
