@@ -2,12 +2,21 @@
 
 from __future__ import annotations
 
+from freezegun.api import FrozenDateTimeFactory
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
+import pytest
 
 from custom_components.star_bus.const import DOMAIN
 
 from .conftest import EMPTY, EXPORT_URL, PASSAGES_URL
+
+
+@pytest.fixture(autouse=True)
+async def daytime(hass, freezer: FrozenDateTimeFactory) -> None:
+    """Stay out of the night pause, which these flows turn on."""
+    await hass.config.async_set_time_zone("Europe/Paris")
+    freezer.move_to("2026-12-21T12:00:00+00:00")
 
 
 async def _start(hass, api_key: str = ""):
